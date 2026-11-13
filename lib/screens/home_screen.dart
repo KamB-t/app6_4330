@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:project6/screens/pantry_screen.dart';
 import 'package:project6/screens/recipes_screen.dart';
 import 'package:project6/screens/shopping_screen.dart';
-import 'package:project6/services/firestore_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -13,18 +12,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
 
-  static const _titles = ['Recipes', 'Shopping', 'Pantry'];
-
-  @override
-  void initState() {
-    super.initState();
-    // HomeScreen only appears after sign-in, so a user id exists here.
-    FirestoreService.instance.seedStarterRecipesIfEmpty().catchError(
-      (Object e, StackTrace st) {
-        debugPrint('Seeding failed: $e\n$st');
-      },
-    );
-  }
+  static const _titles = ['Pantry', 'Recipes', 'Shopping'];
 
   @override
   Widget build(BuildContext context) {
@@ -38,16 +26,21 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: IndexedStack(
         index: _index,
-        children: [
-          const RecipesScreen(),
-          const ShoppingScreen(),
-          const PantryScreen(),
+        children: const [
+          PantryScreen(),
+          RecipesScreen(),
+          ShoppingScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.kitchen_outlined, size: 28),
+            selectedIcon: Icon(Icons.kitchen, size: 28),
+            label: 'Pantry',
+          ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined, size: 28),
             selectedIcon: Icon(Icons.menu_book, size: 28),
@@ -57,11 +50,6 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.shopping_cart_outlined, size: 28),
             selectedIcon: Icon(Icons.shopping_cart, size: 28),
             label: 'Shopping',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.kitchen_outlined, size: 28),
-            selectedIcon: Icon(Icons.kitchen, size: 28),
-            label: 'Pantry',
           ),
         ],
       ),

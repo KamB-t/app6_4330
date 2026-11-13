@@ -68,6 +68,38 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     await _service.setShoppingItemChecked(item.id, true);
   }
 
+  /// Asks first, then empties the whole shopping list.
+  Future<void> _clearList() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear shopping list?'),
+        content: const Text('This removes every item from your list.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _service.clearShoppingList();
+      if (mounted) setState(_details.clear);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not clear list: $e')),
+        );
+      }
+    }
+  }
+
   /// Moves every checked item to the pantry and off the shopping list, using
   /// the details entered at check-off. Any checked item without details (for
   /// example after an app restart) is asked for first.
@@ -197,9 +229,21 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            '$checked of $total items checked',
-            style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$checked of $total items checked',
+                  style: textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _clearList,
+                icon: const Icon(Icons.delete_sweep_outlined),
+                label: const Text('Clear list'),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           ClipRRect(

@@ -68,9 +68,14 @@ class _AddPantryItemScreenState extends State<AddPantryItemScreen> {
           style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
+      // Centered vertically; still scrolls when the keyboard takes the space.
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
           TextField(
             controller: _name,
             style: fieldStyle,
@@ -151,6 +156,8 @@ class _AddPantryItemScreenState extends State<AddPantryItemScreen> {
             ),
           ),
         ],
+          ),
+        ),
       ),
     );
   }

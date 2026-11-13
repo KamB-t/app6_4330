@@ -15,6 +15,14 @@ class _PantryScreenState extends State<PantryScreen> {
   final _service = FirestoreService.instance;
   late final Stream<List<PantryItem>> _stream;
 
+  /// Select mode: tap cards to tick them, then delete them all at once.
+  /// Cancel leaves it without changing anything.
+  bool _selecting = false;
+  final Set<String> _selected = {};
+
+  /// Ids of the items currently on screen (updated by the list's builder).
+  Set<String> _latestIds = {};
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +59,135 @@ class _PantryScreenState extends State<PantryScreen> {
     return ok == true;
   }
 
+  void _startSelecting() => setState(() {
+        _selecting = true;
+        _selected.clear();
+      });
+
+  void _stopSelecting() => setState(() {
+        _selecting = false;
+        _selected.clear();
+      });
+
+  void _toggle(String id) => setState(() {
+        if (!_selected.remove(id)) _selected.add(id);
+      });
+
+  /// Asks first. Cancelling the dialog keeps select mode and the picks.
+  Future<void> _deleteSelected(List<String> ids) async {
+    if (ids.isEmpty) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ids.length == 1
+            ? 'Delete 1 pantry item?'
+            : 'Delete ${ids.length} pantry items?'),
+        content: const Text('This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _service.deletePantryItems(ids);
+      if (!mounted) return;
+      _stopSelecting();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ids.length == 1
+              ? 'Deleted 1 item.'
+              : 'Deleted ${ids.length} items.'),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not delete items: $e')),
+        );
+      }
+    }
+  }
+
+  /// Red Delete (N) button shown in select mode. Greyed out with nothing picked.
+  Widget _deleteButton(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final picked = _selected.where(_latestIds.contains).toList();
+    return FloatingActionButton.extended(
+      onPressed: picked.isEmpty ? null : () => _deleteSelected(picked),
+      backgroundColor:
+          picked.isEmpty ? scheme.surfaceContainerHighest : scheme.error,
+      foregroundColor:
+          picked.isEmpty ? scheme.onSurfaceVariant : scheme.onError,
+      icon: const Icon(Icons.delete_outline),
+      label: Text(picked.isEmpty ? 'Delete' : 'Delete (${picked.length})'),
+    );
+  }
+
+  /// Top row: the swipe hint plus Select, or the select-mode controls.
+  Widget _header(BuildContext context, List<PantryItem> items) {
+    final textTheme = Theme.of(context).textTheme;
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    // Ignore picks for items that have since disappeared.
+    final ids = items.map((i) => i.id).toSet();
+    final count = _selected.where(ids.contains).length;
+    final allSelected = count == items.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
+      child: _selecting
+          ? Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$count selected',
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    if (allSelected) {
+                      _selected.clear();
+                    } else {
+                      _selected
+                        ..clear()
+                        ..addAll(ids);
+                    }
+                  }),
+                  child: Text(allSelected ? 'Deselect all' : 'Select all'),
+                ),
+                TextButton(
+                  onPressed: _stopSelecting,
+                  child: const Text('Cancel'),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Swipe an item left to remove it.',
+                    style: textTheme.bodyMedium?.copyWith(color: muted),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _startSelecting,
+                  icon: const Icon(Icons.checklist),
+                  label: const Text('Select'),
+                ),
+              ],
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -64,6 +201,7 @@ class _PantryScreenState extends State<PantryScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final items = snapshot.data!;
+          _latestIds = items.map((i) => i.id).toSet();
           if (items.isEmpty) {
             return EmptyState(
               icon: Icons.kitchen,
@@ -74,28 +212,36 @@ class _PantryScreenState extends State<PantryScreen> {
               onAction: _openAdd,
             );
           }
-          return ListView(
-            padding: const EdgeInsets.only(top: 8, bottom: 100),
+          return Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-                child: Text(
-                  'Swipe an item left to remove it.',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+              _header(context, items),
+              Expanded(
+                // Two vertical cards per row. The cell height grows with the
+                // text size so large fonts don't overflow.
+                child: GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    mainAxisExtent: 235 *
+                        (MediaQuery.textScalerOf(context).scale(14) / 14),
+                  ),
+                  itemCount: items.length,
+                  itemBuilder: (context, i) => _itemRow(context, items[i]),
                 ),
               ),
-              for (final item in items) _itemRow(context, item),
             ],
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAdd,
-        icon: const Icon(Icons.add),
-        label: const Text('Add item'),
-      ),
+      floatingActionButton: _selecting
+          ? _deleteButton(context)
+          : FloatingActionButton.extended(
+              onPressed: _openAdd,
+              icon: const Icon(Icons.add),
+              label: const Text('Add item'),
+            ),
     );
   }
 
@@ -106,85 +252,98 @@ class _PantryScreenState extends State<PantryScreen> {
     final style = _styleFor(status); // null = no expiry date, theme colors
     final expired = status == ExpiryStatus.expired;
     final subtle = style?.accent ?? scheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Dismissible(
-        key: ValueKey(item.id),
-        direction: DismissDirection.endToStart,
-        background: Container(
-          decoration: BoxDecoration(
-            color: scheme.error,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: 22),
-          child: Icon(Icons.delete, color: scheme.onError, size: 28),
+    final picked = _selecting && _selected.contains(item.id);
+    return Dismissible(
+      key: ValueKey(item.id),
+      direction: _selecting
+          ? DismissDirection.none // no swiping while selecting
+          : DismissDirection.endToStart,
+      background: Container(
+        decoration: BoxDecoration(
+          color: scheme.error,
+          borderRadius: BorderRadius.circular(18),
         ),
-        confirmDismiss: (_) => _confirmDelete(item),
-        onDismissed: (_) => _service.deletePantryItem(item.id),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 22),
+        child: Icon(Icons.delete, color: scheme.onError, size: 28),
+      ),
+      confirmDismiss: (_) => _confirmDelete(item),
+      onDismissed: (_) => _service.deletePantryItem(item.id),
+      // Fills the whole grid cell so every card is the same size.
+      child: SizedBox.expand(
         child: AppCard(
           margin: EdgeInsets.zero,
           color: style?.bg,
-          borderColor: style?.border,
-          borderWidth: style == null ? 1 : 1.5,
+          borderColor: picked ? scheme.primary : style?.border,
+          borderWidth: picked ? 3 : (style == null ? 1 : 1.5),
+          onTap: _selecting ? () => _toggle(item.id) : null,
           child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: style == null
-                        ? scheme.primaryContainer
-                        : Colors.white.withAlpha(expired ? 140 : 200),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.inventory_2_outlined,
-                    color: style?.accent ?? scheme.onPrimaryContainer,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        capitalize(item.name),
-                        style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: expired ? subtle : null,
-                          decoration:
-                              expired ? TextDecoration.lineThrough : null,
+                Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: style == null
+                            ? scheme.primaryContainer
+                            : Colors.white.withAlpha(expired ? 140 : 200),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.inventory_2_outlined,
+                        color: style?.accent ?? scheme.onPrimaryContainer,
+                      ),
+                    ),
+                    const Spacer(),
+                    if (_selecting)
+                      SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: Checkbox(
+                          value: picked,
+                          onChanged: (_) => _toggle(item.id),
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.event,
-                            size: 16,
-                            color: subtle,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              _expiryText(item),
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: subtle,
-                                fontWeight: style == null
-                                    ? null
-                                    : FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  capitalize(item.name),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: expired ? subtle : null,
+                    decoration: expired ? TextDecoration.lineThrough : null,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Icon(Icons.event, size: 16, color: subtle),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _expiryText(item),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: subtle,
+                          fontWeight: style == null ? null : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
                 if (style == null)
                   InfoChip(label: '${formatQty(item.qty)} ${item.unit}')
                 else
