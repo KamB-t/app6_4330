@@ -42,7 +42,7 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Pantry Planner',
+      title: 'Stockpot',
       theme: AppTheme.light,
       // Never smaller than 115% text, but still follows a larger phone setting.
       builder: (context, child) {
