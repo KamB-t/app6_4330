@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:project6/models/pantry_item.dart';
 import 'package:project6/models/shopping_item.dart';
 import 'package:project6/services/firestore_service.dart';
+import 'package:project6/services/ingredient_match.dart';
 import 'package:project6/theme/app_theme.dart';
 import 'package:project6/widgets/ingredient_row.dart' show kUnits;
 
@@ -63,7 +64,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
         confirmLabel: 'Save',
       ),
     );
-    if (result == null || result.isEmpty) return; // cancelled
+    if (!mounted || result == null || result.isEmpty) return; // cancelled
     setState(() => _details[item.id] = result.first);
     await _service.setShoppingItemChecked(item.id, true);
   }
@@ -117,20 +118,27 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           confirmLabel: 'Continue',
         ),
       );
-      if (result == null) return; // cancelled
+      if (!mounted || result == null) return; // cancelled
       for (var i = 0; i < missing.length; i++) {
         _details[missing[i].id] = result[i];
       }
     }
     final toAdd = [for (final i in checkedItems) _details[i.id]!];
-    // Bought less than needed (same unit): keep it on the list with only the
-    // shortfall. Anything else is fully bought and leaves the list.
+    // Bought less than needed (units are converted, e.g. 500 g vs 1 kg): keep
+    // it on the list with only the shortfall. Anything else leaves the list.
     final removeIds = <String>[];
     final remaining = <String, double>{};
     for (final i in checkedItems) {
       final d = _details[i.id]!;
-      if (d.unit == i.unit && d.qty < i.qty - 0.0001) {
-        remaining[i.id] = double.parse((i.qty - d.qty).toStringAsFixed(4));
+      final need = measure(i.name, i.qty, i.unit);
+      final got = measure(d.name, d.qty, d.unit);
+      if (need.family == got.family &&
+          got.base < need.base * (1 - kAmountTolerance) - 0.0001) {
+        var left = fromMeasure(i.name, need.base - got.base, i.unit);
+        left = i.unit == 'count'
+            ? left.ceilToDouble()
+            : double.parse(left.toStringAsFixed(2));
+        remaining[i.id] = left;
       } else {
         removeIds.add(i.id);
       }
@@ -138,6 +146,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
     try {
       await (widget.onBought ?? _service.markBought)(
           toAdd, removeIds, remaining);
+      if (!mounted) return;
       setState(() {
         for (final i in checkedItems) {
           _details.remove(i.id);
@@ -207,6 +216,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                       child: SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
+                          style: highlightButtonStyle,
                           onPressed: () => _bought(checkedItems),
                           icon: const Icon(Icons.check_circle_outline),
                           label: Text('Bought (${checkedItems.length})'),
@@ -225,7 +235,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   Widget _progress(BuildContext context, int checked, int total) {
     final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -234,8 +244,10 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
               Expanded(
                 child: Text(
                   '$checked of $total items checked',
-                  style: textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.coffeeBean,
+                  ),
                 ),
               ),
               TextButton.icon(
@@ -247,7 +259,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           ),
           const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.zero,
             child: LinearProgressIndicator(
               value: checked / total,
               minHeight: 10,

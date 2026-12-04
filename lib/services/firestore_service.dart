@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:project6/models/recipe.dart';
 import 'package:project6/models/pantry_item.dart';
 import 'package:project6/models/shopping_item.dart';
+import 'package:project6/services/ingredient_match.dart';
 import 'package:project6/services/shopping_list_service.dart';
 
 class FirestoreService {
@@ -187,14 +188,20 @@ class FirestoreService {
     if (missing.isEmpty) return 0;
 
     final existing = await _shopping.get();
-    final existingById = {
-      for (final d in existing.docs) d.id: ShoppingItem.fromMap(d.data())
+    // Look items up by food + unit, so "tomatoes" and "tomato" are one line.
+    String foodKey(ShoppingItem i) => '${canonicalName(i.name)}|${i.unit}';
+    final existingByFood = <String, ({String docId, ShoppingItem item})>{
+      for (final d in existing.docs)
+        foodKey(ShoppingItem.fromMap(d.data())):
+            (docId: d.id, item: ShoppingItem.fromMap(d.data())),
     };
 
     final batch = _db.batch();
     for (final item in missing) {
-      final old = existingById[item.id];
-      if (old != null) {
+      final found = existingByFood[foodKey(item)];
+      final old = found?.item;
+      if (found != null && old != null) {
+        item.id = found.docId; // update that line instead of adding a twin
         item.qty = double.parse((old.qty + item.qty).toStringAsFixed(4));
         item.fromRecipes = [
           ...old.fromRecipes,

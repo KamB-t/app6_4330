@@ -3,8 +3,9 @@ import 'package:project6/screens/pantry_screen.dart';
 import 'package:project6/screens/recipes_screen.dart';
 import 'package:project6/screens/shopping_screen.dart';
 import 'package:project6/theme/app_theme.dart';
+import 'package:project6/widgets/kitchen_background.dart';
 
-/// One entry of the side menu. The order here is the order of the menu and of
+/// One page button in the header. The order here is the order of the buttons and of
 /// the pages in the [IndexedStack] below, so keep them in step.
 class _Destination {
   final String label;
@@ -28,9 +29,35 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0; // Recipes is the first page you see
 
-  void _select(int i) {
-    setState(() => _index = i);
-    Navigator.of(context).pop(); // close the menu
+  void _select(int i) => setState(() => _index = i);
+
+  /// One round page button in the header. The current page is filled with the
+  /// app's button orange; the others are white with a dark outline.
+  Widget _pageButton(int i) {
+    final selected = i == _index;
+    final d = _destinations[i];
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: IconButton(
+        tooltip: d.label,
+        isSelected: selected,
+        onPressed: () => _select(i),
+        icon: Icon(selected ? d.selectedIcon : d.icon, size: 26),
+        style: IconButton.styleFrom(
+          fixedSize: const Size(50, 50),
+          minimumSize: const Size(50, 50),
+          padding: EdgeInsets.zero,
+          shape: CircleBorder(
+            side: BorderSide(
+              color: AppColors.coffeeBean,
+              width: 2,
+            ),
+          ),
+          backgroundColor: selected ? AppColors.orange : Colors.white,
+          foregroundColor: AppColors.coffeeBean,
+        ),
+      ),
+    );
   }
 
   @override
@@ -38,98 +65,36 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 64,
-        // The menu button: a filled orange square with a shadow, so it reads
-        // as the main control. Same 48 px size as a normal app bar button.
-        leading: Builder(
-          builder: (context) => Center(
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x40220901),
-                    blurRadius: 6,
-                    offset: Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: IconButton.filled(
-                tooltip: 'Menu',
-                onPressed: () => Scaffold.of(context).openDrawer(),
-                icon: const Icon(Icons.menu),
-                style: IconButton.styleFrom(
-                  backgroundColor: AppColors.orange,
-                  foregroundColor: AppColors.coffeeBean,
-                  shape: const RoundedRectangleBorder(
-                    side: BorderSide(color: AppColors.coffeeBean, width: 1.5),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        titleSpacing: 16,
         title: Text(
           _destinations[_index].label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
         ),
+        // The three page buttons sit to the right of the page name.
+        actions: [
+          for (var i = 0; i < _destinations.length; i++) _pageButton(i),
+          const SizedBox(width: 12),
+        ],
       ),
-      drawer: Drawer(
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(24, 28, 24, 20),
-                child: Text(
-                  'Menu',
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.coffeeBean,
-                  ),
-                ),
-              ),
-              const Divider(height: 1),
-              const SizedBox(height: 8),
-              for (var i = 0; i < _destinations.length; i++)
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-                  child: ListTile(
-                    selected: i == _index,
-                    selectedColor: AppColors.oxblood,
-                    selectedTileColor: AppColors.navIndicator,
-                    iconColor: AppColors.mutedBrown,
-                    shape: const RoundedRectangleBorder(), // square, like buttons
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    leading: Icon(
-                      i == _index
-                          ? _destinations[i].selectedIcon
-                          : _destinations[i].icon,
-                      size: 28,
-                    ),
-                    title: Text(
-                      _destinations[i].label,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight:
-                            i == _index ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                    onTap: () => _select(i),
-                  ),
-                ),
+      // A slightly darker beige with a faint kitchen drawing on top. The pages
+      // below are made see-through so it shows behind their content.
+      backgroundColor: kPageBeige,
+      body: KitchenBackground(
+        // All pages stay alive, so scroll positions and searches are kept.
+        child: Theme(
+          data: Theme.of(context)
+              .copyWith(scaffoldBackgroundColor: Colors.transparent),
+          child: IndexedStack(
+            index: _index,
+            children: const [
+              RecipesScreen(),
+              PantryScreen(),
+              ShoppingScreen(),
             ],
           ),
         ),
-      ),
-      // All pages stay alive, so scroll positions and searches are kept.
-      body: IndexedStack(
-        index: _index,
-        children: const [
-          RecipesScreen(),
-          PantryScreen(),
-          ShoppingScreen(),
-        ],
       ),
     );
   }

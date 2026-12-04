@@ -283,6 +283,7 @@ class _BrowseRecipesScreenState extends State<BrowseRecipesScreen> {
                 child: SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
+                    style: highlightButtonStyle,
                     onPressed: added
                         ? null
                         : () {
@@ -371,6 +372,7 @@ class _BrowseRecipesScreenState extends State<BrowseRecipesScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
+                    style: highlightButtonStyle,
                     onPressed: added ? null : () => _add(r),
                     icon: Icon(added ? Icons.check : Icons.add),
                     label: Text(added ? 'Added' : 'Add to my recipes'),
@@ -421,6 +423,11 @@ class _BrowseRecipesScreenState extends State<BrowseRecipesScreen> {
             final ready = rows.where((x) => x.$2!.canMakeNow);
             final rest = rows.where((x) => !x.$2!.canMakeNow);
             rows = [...ready, ...rest];
+          } else {
+            // "All recipes" is A to Z (the pantry match still shows on each card).
+            rows.sort((a, b) => a.$1.recipe.name
+                .toLowerCase()
+                .compareTo(b.$1.recipe.name.toLowerCase()));
           }
           final shown = rows.take(_visible).toList();
 
@@ -430,9 +437,14 @@ class _BrowseRecipesScreenState extends State<BrowseRecipesScreen> {
           AppCard(
             margin: const EdgeInsets.fromLTRB(16, 8, 16, 6),
             onTap: _createOwn,
+            color: AppColors.orange,
+            borderColor: AppColors.coffeeBean,
+            borderWidth: 1.5,
             child: const ListTile(
               contentPadding:
                   EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              iconColor: AppColors.coffeeBean,
+              textColor: AppColors.coffeeBean,
               leading: Icon(Icons.edit_note, size: 30),
               title: Text(
                 'Create your own recipe',

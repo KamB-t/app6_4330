@@ -51,6 +51,16 @@ class _RecipesScreenState extends State<RecipesScreen> {
     );
   }
 
+  /// Every word typed must appear in the recipe's name or in one of its tags
+  /// (the words shown at the bottom of each card), e.g. "dinner chicken".
+  bool _matchesSearch(Recipe r) {
+    if (_search.isEmpty) return true;
+    final name = r.name.toLowerCase();
+    final tags = [for (final t in r.tags) t.toLowerCase()];
+    return _search.split(RegExp(r'\s+')).every(
+        (w) => name.contains(w) || tags.any((t) => t.contains(w)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -61,7 +71,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
             child: TextField(
               style: const TextStyle(fontSize: 17),
               decoration: const InputDecoration(
-                hintText: 'Search recipes',
+                hintText: 'Search by name or tag',
                 prefixIcon: Icon(Icons.search),
               ),
               onChanged: (v) =>
@@ -98,7 +108,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   return EmptyState(
                     icon: Icons.menu_book,
                     title: 'Your recipe book is empty',
-                    message: 'No recipes yet. Tap + to add one.',
+                    message: 'No recipes yet. Tap Add recipe to find or create one.',
                     actionLabel: 'Add a recipe',
                     onAction: _openAdd,
                   );
@@ -135,23 +145,22 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final readyCount =
         ranked.where((m) => m.canMakeNow && !m.recipe.inProgress).length;
 
-    // "All recipes" keeps the original order; the others use the ranking.
+    // "All recipes" is A-Z; the other filters use the pantry ranking.
     List<RecipeMatch> ordered = ranked;
     if (_mode == _Mode.all) {
-      final byId = {for (final m in ranked) m.recipe.id: m};
-      ordered = [for (final r in all) byId[r.id]!];
+      ordered = [...ranked]..sort((a, b) =>
+          a.recipe.name.toLowerCase().compareTo(b.recipe.name.toLowerCase()));
     }
 
     // Started recipes always come first, whatever the filter, and drop back
     // into their normal place once completed.
     final started = [
       for (final r in all)
-        if (r.inProgress && r.name.toLowerCase().contains(_search)) r,
+        if (r.inProgress && _matchesSearch(r)) r,
     ];
     var shown = ordered
         .where((m) =>
-            !m.recipe.inProgress &&
-            m.recipe.name.toLowerCase().contains(_search))
+            !m.recipe.inProgress && _matchesSearch(m.recipe))
         .toList();
     if (_mode == _Mode.ready) {
       shown = shown.where((m) => m.canMakeNow).toList();
@@ -163,7 +172,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
           icon: Icons.kitchen,
           title: 'Nothing ready to cook yet',
           message: pantry.isEmpty
-              ? 'Add items in the Pantry tab and the recipes you can make will show up here.'
+              ? 'Add items on the Pantry page and the recipes you can make will show up here.'
               : 'Every recipe is missing at least one ingredient. Try Best match to see which are closest.',
         );
       }
@@ -193,7 +202,8 @@ class _RecipesScreenState extends State<RecipesScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
       children: [
-        _summary(context, pantry.isEmpty, readyCount),
+        if (pantry.isEmpty || readyCount > 0)
+          _summary(context, pantry.isEmpty, readyCount),
         for (var i = 0; i < cards.length; i += 2)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -224,12 +234,9 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final String text;
     final IconData icon;
     if (pantryEmpty) {
-      text = 'Add what you have in the Pantry tab, and these recipes will be '
+      text = 'Add what you have on the Pantry page, and these recipes will be '
           'ranked by what you can cook.';
       icon = Icons.lightbulb_outline;
-    } else if (readyCount == 0) {
-      text = 'No recipe is fully covered yet. Closest matches are first.';
-      icon = Icons.kitchen;
     } else {
       text = 'You can cook $readyCount recipe${readyCount == 1 ? '' : 's'} '
           'right now.';

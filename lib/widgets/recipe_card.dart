@@ -15,10 +15,10 @@ class RecipeCard extends StatelessWidget {
   final RecipeMatch? match;
 
   // A started recipe turns green (same greens as fresh pantry items).
-  static const _greenBg = Color(0xFFE3F2E1);
-  static const _greenBorder = Color(0xFF4C9A52);
-  static const _greenAccent = Color(0xFF2E6B34);
-  static const _greenHeader = Color(0xFFCDE8CB);
+  static const _greenBg = Color(0xFF94D194);
+  static const _greenBorder = Color(0xFF2E7D32);
+  static const _greenAccent = Color(0xFF123F18);
+  static const _greenHeader = Color(0xFF6FBF73);
 
   const RecipeCard({
     super.key,
@@ -27,7 +27,7 @@ class RecipeCard extends StatelessWidget {
     this.match,
   });
 
-  // Same icons as the Plan tab's meal rows; falls back to a generic one.
+  // Same icons as the the meal rows; falls back to a generic one.
   IconData get _icon {
     if (recipe.tags.contains('breakfast')) return Icons.free_breakfast;
     if (recipe.tags.contains('lunch')) return Icons.lunch_dining;
@@ -35,11 +35,18 @@ class RecipeCard extends StatelessWidget {
     return Icons.restaurant_menu;
   }
 
+  // A started recipe shows only the picture, name and "In progress" tag. The
+  // card has a fixed height and the picture takes all the room the text does
+  // not need (about 75%), also when the card is stretched to match its row.
+  static const _startedCardHeight = 350.0;
+  double? get _headerHeight =>
+      recipe.inProgress ? null : (recipe.imageUrl == null ? 76 : 110);
+
   /// The recipe's photo when it has one (and while it loads or fails, the
   /// tinted icon header).
   Widget _header(ColorScheme scheme) {
     final iconHeader = Container(
-      height: recipe.imageUrl == null ? 76 : 110,
+      height: _headerHeight,
       color: recipe.inProgress ? _greenHeader : scheme.primaryContainer,
       alignment: Alignment.center,
       child: Icon(
@@ -51,7 +58,8 @@ class RecipeCard extends StatelessWidget {
     final url = recipe.imageUrl;
     if (url == null) return iconHeader;
     return SizedBox(
-      height: 110,
+      height: _headerHeight,
+      width: double.infinity,
       child: Image.network(
         url,
         fit: BoxFit.cover,
@@ -68,7 +76,7 @@ class RecipeCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final count = recipe.ingredients.length;
-    return AppCard(
+    final card = AppCard(
       radius: 0, // square corners
       margin: EdgeInsets.zero, // spacing is handled by the grid in RecipesScreen
       color: recipe.inProgress ? _greenBg : null,
@@ -78,9 +86,12 @@ class RecipeCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _header(scheme),
+          if (recipe.inProgress)
+            Expanded(child: _header(scheme))
+          else
+            _header(scheme),
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: EdgeInsets.all(recipe.inProgress ? 10 : 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -91,7 +102,7 @@ class RecipeCard extends StatelessWidget {
                   style: textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.w800),
                 ),
-                const SizedBox(height: 10),
+                SizedBox(height: recipe.inProgress ? 6 : 10),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
@@ -101,23 +112,23 @@ class RecipeCard extends StatelessWidget {
                         icon: Icons.play_circle_outline,
                         label: 'In progress',
                       ),
-                    if (recipe.prepTimeMinutes > 0)
+                    if (!recipe.inProgress && recipe.prepTimeMinutes > 0)
                       InfoChip(
                         icon: Icons.schedule,
                         label: '${recipe.prepTimeMinutes} min',
                       ),
-                    if (match == null)
+                    if (!recipe.inProgress && match == null)
                       InfoChip(
                         icon: Icons.shopping_basket_outlined,
                         label: '$count item${count == 1 ? '' : 's'}',
                       ),
                   ],
                 ),
-                if (match != null) ...[
+                if (!recipe.inProgress && match != null) ...[
                   const SizedBox(height: 12),
                   PantryMatchSection(match: match!),
                 ],
-                if (recipe.tags.isNotEmpty) ...[
+                if (!recipe.inProgress && recipe.tags.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Text(
                     recipe.tags.join(' · '),
@@ -131,6 +142,9 @@ class RecipeCard extends StatelessWidget {
         ],
       ),
     );
+    return recipe.inProgress
+        ? SizedBox(height: _startedCardHeight, child: card)
+        : card;
   }
 }
 

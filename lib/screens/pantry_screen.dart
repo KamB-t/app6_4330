@@ -134,13 +134,12 @@ class _PantryScreenState extends State<PantryScreen> {
   /// Top row: the swipe hint plus Select, or the select-mode controls.
   Widget _header(BuildContext context, List<PantryItem> items) {
     final textTheme = Theme.of(context).textTheme;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     // Ignore picks for items that have since disappeared.
     final ids = items.map((i) => i.id).toSet();
     final count = _selected.where(ids.contains).length;
     final allSelected = count == items.length;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
+      padding: const EdgeInsets.fromLTRB(20, 6, 12, 6),
       child: _selecting
           ? Row(
               children: [
@@ -175,7 +174,10 @@ class _PantryScreenState extends State<PantryScreen> {
                 Expanded(
                   child: Text(
                     'Swipe an item left to remove it.',
-                    style: textTheme.bodyMedium?.copyWith(color: muted),
+                    style: textTheme.bodyLarge?.copyWith(
+                      color: AppColors.coffeeBean,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 TextButton.icon(
@@ -224,7 +226,7 @@ class _PantryScreenState extends State<PantryScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    mainAxisExtent: 235 *
+                    mainAxisExtent: 208 *
                         (MediaQuery.textScalerOf(context).scale(14) / 14),
                   ),
                   itemCount: items.length,
@@ -261,7 +263,7 @@ class _PantryScreenState extends State<PantryScreen> {
       background: Container(
         decoration: BoxDecoration(
           color: scheme.error,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.zero,
         ),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 22),
@@ -278,19 +280,19 @@ class _PantryScreenState extends State<PantryScreen> {
           borderWidth: picked ? 3 : (style == null ? 1 : 1.5),
           onTap: _selecting ? () => _toggle(item.id) : null,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Container(
-                      width: 44,
-                      height: 44,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         color: style == null
                             ? scheme.primaryContainer
-                            : Colors.white.withAlpha(expired ? 140 : 200),
+                            : Colors.white.withAlpha(expired ? 140 : 255),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -310,7 +312,7 @@ class _PantryScreenState extends State<PantryScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   capitalize(item.name),
                   maxLines: 2,
@@ -351,8 +353,8 @@ class _PantryScreenState extends State<PantryScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(expired ? 140 : 220),
-                      borderRadius: BorderRadius.circular(20),
+                      color: Colors.white.withAlpha(expired ? 140 : 255),
+                      borderRadius: BorderRadius.zero,
                     ),
                     child: Text(
                       '${formatQty(item.qty)} ${item.unit}',
@@ -379,11 +381,11 @@ class _ExpiryStyle {
 }
 
 const _freshStyle =
-    _ExpiryStyle(Color(0xFFE3F2E1), Color(0xFF4C9A52), Color(0xFF2E6B34));
+    _ExpiryStyle(Color(0xFF94D194), Color(0xFF2E7D32), Color(0xFF123F18));
 const _soonStyle =
-    _ExpiryStyle(Color(0xFFFFF3C4), Color(0xFFE0A800), Color(0xFF7A5C00));
+    _ExpiryStyle(Color(0xFFFFD54F), Color(0xFFC79100), Color(0xFF4A3500));
 const _urgentStyle =
-    _ExpiryStyle(Color(0xFFFBD9D5), Color(0xFFC62828), Color(0xFF8A1C14));
+    _ExpiryStyle(Color(0xFFF28B82), Color(0xFFB71C1C), Color(0xFF5C0A06));
 const _expiredStyle =
     _ExpiryStyle(Color(0xFFE9E7E4), Color(0xFFC9C5C0), Color(0xFF8A8580));
 
