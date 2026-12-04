@@ -1,69 +1,96 @@
 import 'package:project6/models/pantry_item.dart';
 import 'package:project6/models/recipe.dart';
 import 'package:project6/models/shopping_item.dart';
+import 'package:project6/services/ingredient_match.dart';
 
-// ---------------------------------------------------------------------------
-// Basic unit conversion
-// ---------------------------------------------------------------------------
-// Units convert only inside their own family: mass (g, kg, lbs), volume (ml,
-// l, tsp, tbsp, cup, fl oz) and count. Mass never converts to volume (no densities),
-// and an unknown unit only matches itself.
+// Name matching and unit conversion live in ingredient_match.dart.
 
-const Map<String, double> _massToG = {'g': 1, 'kg': 1000, 'lbs': 453.592};
-const Map<String, double> _volumeToMl = {
-  'ml': 1,
-  'l': 1000,
-  'tsp': 4.92892,
-  'tbsp': 14.7868,
-  'cup': 236.588,
-  'fl oz': 29.5735,
-};
+/// The (non-expired) pantry, reduced to amounts that can be compared and used
+/// up. Rows for the same food and unit family are added together. A recipe
+/// ingredient can draw from any stock whose name matches (see [namesMatch]),
+/// exact names first, and each stock is only spent once.
+class _PantryPool {
+  final List<_Stock> _stocks = [];
 
-/// "mass", "volume", or the unit itself when it has no conversions.
-String unitFamily(String unit) {
-  if (_massToG.containsKey(unit)) return 'mass';
-  if (_volumeToMl.containsKey(unit)) return 'volume';
-  return unit;
-}
-
-/// [qty] expressed in the family's base unit (g or ml; others unchanged).
-double toBaseQty(double qty, String unit) =>
-    qty * (_massToG[unit] ?? _volumeToMl[unit] ?? 1);
-
-/// Inverse of [toBaseQty].
-double fromBaseQty(double base, String unit) =>
-    base / (_massToG[unit] ?? _volumeToMl[unit] ?? 1);
-
-/// Pantry totals in base units, keyed "name|family". Expired items skipped.
-Map<String, double> _pantryBase(List<PantryItem> pantryItems, DateTime? now) {
-  final out = <String, double>{};
-  for (final p in pantryItems) {
-    if (p.isExpired(now)) continue; // expired food can't cover a recipe
-    final key = '${p.name.trim().toLowerCase()}|${unitFamily(p.unit)}';
-    out[key] = (out[key] ?? 0) + toBaseQty(p.qty, p.unit);
+  _PantryPool(List<PantryItem> pantryItems, DateTime? now) {
+    for (final p in pantryItems) {
+      if (p.isExpired(now)) continue; // expired food can't cover a recipe
+      final name = canonicalName(p.name);
+      final m = measure(p.name, p.qty, p.unit);
+      _Stock? same;
+      for (final s in _stocks) {
+        if (s.name == name && s.family == m.family) same = s;
+      }
+      if (same != null) {
+        same.base += m.base;
+      } else {
+        _stocks.add(_Stock(name, m.family, m.base));
+      }
+    }
   }
-  return out;
+
+  /// True if the pantry holds this food in any unit (even if used up above).
+  bool hasName(String canonical) =>
+      _stocks.any((s) => canonicalNamesMatch(s.name, canonical));
+
+  /// Uses up to [need] of the food from the pantry and returns how much was
+  /// found. Same unit family only.
+  double take(String canonical, String family, double need) {
+    final supply = [
+      for (final s in _stocks)
+        if (s.family == family && canonicalNamesMatch(s.name, canonical)) s,
+    ]..sort((a, b) {
+        final ea = a.name == canonical ? 0 : 1;
+        final eb = b.name == canonical ? 0 : 1;
+        return ea.compareTo(eb);
+      });
+    var taken = 0.0;
+    for (final s in supply) {
+      if (taken >= need) break;
+      final use = s.base < need - taken ? s.base : need - taken;
+      if (use <= 0) continue;
+      s.base -= use;
+      taken += use;
+    }
+    return taken;
+  }
 }
 
-/// Builds the shopping list for the week.
+class _Stock {
+  final String name; // canonical
+  final String family;
+  double base;
+  _Stock(this.name, this.family, this.base);
+}
+
+/// Whole pieces can't be bought in parts: 0.4 of an onion means 1 onion.
+double _wholeCount(double q) {
+  final up = (q - 0.001).ceilToDouble();
+  return up < 1 ? 1 : up;
+}
+
+/// Builds the shopping list.
 ///
-/// [planRecipes] has one entry per assigned plan slot, so a recipe planned
-/// twice appears twice and its ingredients count twice.
+/// [planRecipes] has one entry per recipe, so a recipe passed twice counts
+/// its ingredients twice.
 ///
-/// Expired pantry items are ignored, so they never reduce what you need to buy.
-/// Pantry amounts convert within a unit family, so 4 l of soy sauce covers a
-/// recipe that asks for 2 tbsp.
+/// Names are matched loosely ("tomatoes" = "tomato", pantry "chicken" covers
+/// "chicken breast"), units convert (see ingredient_match.dart), amounts within
+/// 5% count as covered, water is never listed, and anything you own in
+/// salt or pepper counts as enough. Counts round up to whole pieces. Expired
+/// pantry items are ignored.
 List<ShoppingItem> generateShoppingList(
     List<Recipe> planRecipes,
     List<PantryItem> pantryItems, {
     DateTime? now, // only tests pass this, to pin "today"
     }) {
-  // Steps 1-3: collect, normalize, and group by name + unit.
+  // Collect and group by food + unit. The first spelling seen is the name
+  // shown on the list.
   final grouped = <String, ShoppingItem>{};
   for (final recipe in planRecipes) {
     for (final ing in recipe.ingredients) {
       final name = ing.name.trim().toLowerCase();
-      final key = '$name|${ing.unit}';
+      final key = '${canonicalName(name)}|${ing.unit}';
       final item = grouped.putIfAbsent(
         key,
             () => ShoppingItem(
@@ -76,26 +103,26 @@ List<ShoppingItem> generateShoppingList(
     }
   }
 
-  // Step 4: subtract pantry. Same name; units convert within a family, and
-  // each pantry amount is used up once (two recipe lines for the same food in
-  // different units can't both spend the same bottle).
-  final pantry = _pantryBase(pantryItems, now);
+  // Subtract the pantry. Each pantry amount is used up once, so two recipe
+  // lines for the same food in different units can't both spend it.
+  final pantry = _PantryPool(pantryItems, now);
 
   final result = <ShoppingItem>[];
   for (final item in grouped.values) {
-    final key = '${item.name}|${unitFamily(item.unit)}';
-    final needBase = toBaseQty(item.qty, item.unit);
-    final owned = pantry[key] ?? 0;
-    final used = owned < needBase ? owned : needBase;
-    pantry[key] = owned - used;
-    final remainingBase = needBase - used;
-    if (remainingBase <= 0.001) continue; // fully covered by the pantry
-    item.qty = _round(fromBaseQty(remainingBase, item.unit));
+    final canon = canonicalName(item.name);
+    if (isAlwaysAvailable(canon)) continue;
+    if (isSeasoningStaple(canon) && pantry.hasName(canon)) continue;
+    final need = measure(item.name, item.qty, item.unit);
+    final taken = pantry.take(canon, need.family, need.base);
+    final remaining = need.base - taken;
+    if (remaining <= need.base * kAmountTolerance + 0.001) continue;
+    final qty = fromMeasure(item.name, remaining, item.unit);
+    item.qty = item.unit == 'count' ? _wholeCount(qty) : _round(qty);
     if (item.qty <= 0) continue;
     result.add(item);
   }
 
-  // Step 5: sort alphabetically by name.
+  // Sort alphabetically by name.
   result.sort((a, b) {
     final byName = a.name.compareTo(b.name);
     return byName != 0 ? byName : a.unit.compareTo(b.unit);
@@ -152,33 +179,35 @@ class RecipeMatch {
 
 /// Scores every recipe against the pantry, best match first.
 ///
-/// Uses the same rules as [generateShoppingList]: exact name, no fuzzy
-/// matching, units converted within a family, and expired pantry items
-/// ignored. Ties are broken by fewer missing ingredients, then by recipe name.
+/// Uses the same rules as [generateShoppingList]: loose name matching, unit
+/// conversion, 5% tolerance, and expired pantry items ignored. Ties are broken
+/// by fewer missing ingredients, then by recipe name.
 List<RecipeMatch> rankRecipesByPantry(
   List<Recipe> recipes,
   List<PantryItem> pantryItems, {
   DateTime? now, // only tests pass this, to pin "today"
 }) {
-  final pantry = _pantryBase(pantryItems, now); // "name|family" -> base qty
-  final pantryNames = <String>{};
-  for (final p in pantryItems) {
-    if (p.isExpired(now)) continue; // expired food is not "available"
-    pantryNames.add(p.name.trim().toLowerCase());
-  }
-
   final matches = <RecipeMatch>[];
   for (final recipe in recipes) {
+    // A fresh pantry per recipe: its ingredients draw from it one by one.
+    final pantry = _PantryPool(pantryItems, now);
     var have = 0;
     var low = 0;
     final missing = <String>[];
     for (final ing in recipe.ingredients) {
       final name = ing.name.trim().toLowerCase();
-      final owned = pantry['$name|${unitFamily(ing.unit)}'] ?? 0;
-      if (owned >= toBaseQty(ing.qty, ing.unit) - 0.001) {
+      final canon = canonicalName(name);
+      if (isAlwaysAvailable(canon) ||
+          (isSeasoningStaple(canon) && pantry.hasName(canon))) {
         have++;
-      } else if (pantryNames.contains(name)) {
-        low++;
+        continue;
+      }
+      final need = measure(ing.name, ing.qty, ing.unit);
+      final taken = pantry.take(canon, need.family, need.base);
+      if (taken >= need.base - need.base * kAmountTolerance - 0.001) {
+        have++;
+      } else if (pantry.hasName(canon)) {
+        low++; // you own some, but not enough (or in a unit we can't convert)
         missing.add(name);
       } else {
         missing.add(name);
@@ -221,48 +250,71 @@ class PantryDeduction {
 }
 
 /// Subtracts [ingredients] from [pantryItems]. Same rules as the shopping
-/// list: matching name, units convert within a family, expired items are never
-/// used. Items that expire soonest are used first.
+/// list: loose name matching, unit conversion, expired items are never used.
+/// Items with the exact name go first, then the ones that expire soonest.
 PantryDeduction deductFromPantry(
   List<Ingredient> ingredients,
   List<PantryItem> pantryItems, {
   DateTime? now, // only tests pass this, to pin "today"
 }) {
-  final usable = pantryItems.where((p) => !p.isExpired(now)).toList()
-    ..sort((a, b) {
-      final ea = a.expiryDate, eb = b.expiryDate;
-      if (ea == null && eb == null) return 0;
-      if (ea == null) return 1; // no expiry date: use last
-      if (eb == null) return -1;
-      return ea.compareTo(eb);
-    });
+  int byExpiry(PantryItem a, PantryItem b) {
+    final ea = a.expiryDate, eb = b.expiryDate;
+    if (ea == null && eb == null) return 0;
+    if (ea == null) return 1; // no expiry date: use last
+    if (eb == null) return -1;
+    return ea.compareTo(eb);
+  }
 
-  final leftBase = {for (final p in usable) p.id: toBaseQty(p.qty, p.unit)};
+  final usable = pantryItems.where((p) => !p.isExpired(now)).toList();
+  final measures = {
+    for (final p in usable) p.id: measure(p.name, p.qty, p.unit),
+  };
+  final leftBase = {for (final p in usable) p.id: measures[p.id]!.base};
   final touched = <String>{};
   final shortfall = <String>[];
 
   for (final ing in ingredients) {
     final name = ing.name.trim().toLowerCase();
-    final family = unitFamily(ing.unit);
-    var need = toBaseQty(ing.qty, ing.unit);
-    for (final p in usable) {
-      if (need <= 0.001) break;
-      if (p.name != name || unitFamily(p.unit) != family) continue;
+    final canon = canonicalName(name);
+    if (isAlwaysAvailable(canon)) continue; // water: nothing to use up
+    final need = measure(ing.name, ing.qty, ing.unit);
+    var left = need.base;
+
+    // Items with exactly this name first, then looser matches; within those,
+    // the item that expires soonest first.
+    final candidates = [
+      for (final p in usable)
+        if (measures[p.id]!.family == need.family &&
+            canonicalNamesMatch(canonicalName(p.name), canon))
+          p,
+    ]..sort((a, b) {
+        final ea = canonicalName(a.name) == canon ? 0 : 1;
+        final eb = canonicalName(b.name) == canon ? 0 : 1;
+        return ea != eb ? ea.compareTo(eb) : byExpiry(a, b);
+      });
+    for (final p in candidates) {
+      if (left <= 0.001) break;
       final avail = leftBase[p.id]!;
       if (avail <= 0) continue;
-      final take = avail < need ? avail : need;
+      final take = avail < left ? avail : left;
       leftBase[p.id] = avail - take;
-      need -= take;
+      left -= take;
       touched.add(p.id);
     }
-    if (need > 0.001) shortfall.add(name);
+
+    if (left > need.base * kAmountTolerance + 0.001) {
+      // Owning any salt or pepper is enough, whatever the amount or unit.
+      final enough = isSeasoningStaple(canon) &&
+          usable.any((p) => canonicalNamesMatch(canonicalName(p.name), canon));
+      if (!enough) shortfall.add(name);
+    }
   }
 
   final newQty = <String, double>{};
   for (final p in usable) {
     if (!touched.contains(p.id)) continue;
-    final left = _round(fromBaseQty(leftBase[p.id]!, p.unit));
-    newQty[p.id] = left <= 0.0001 ? 0 : left;
+    final rest = _round(fromMeasure(p.name, leftBase[p.id]!, p.unit));
+    newQty[p.id] = rest <= 0.0001 ? 0 : rest;
   }
   return PantryDeduction(newQty, shortfall);
 }
