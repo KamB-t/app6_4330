@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:project6/models/recipe.dart';
+import 'package:project6/services/catalog_cache.dart';
+import 'package:project6/services/instruction_format.dart';
 
 // ---------------------------------------------------------------------------
 // Online recipes from TheMealDB (https://www.themealdb.com/api.php)
@@ -27,6 +29,13 @@ class MealApi {
   /// Every recipe seen so far this session, keyed by lowercase name.
   static final Map<String, OnlineRecipe> _cache = {};
 
+  /// The raw API record behind each entry of [_cache], saved to disk by
+  /// [CatalogCache] once the full list has loaded.
+  static final Map<String, Map<String, dynamic>> _raw = {};
+
+  /// The one shared catalog load, so callers never start a second one.
+  static Future<void>? _catalogLoad;
+
   /// Name searches that fill the catalog, on top of one search per letter.
   static const _catalogTerms = [
     'chicken', 'beef', 'pork', 'lamb', 'fish', 'salmon', 'pasta', 'rice',
@@ -43,10 +52,10 @@ class MealApi {
   }
 
   /// A big mixed list: one lookup per first letter plus a few popular words,
-  /// merged without duplicates. Loaded once, then served from memory. Only
-  /// throws if every single lookup fails (for example, no internet).
-  static Future<void>? _catalogLoad; // one shared load, retried after failure
-
+  /// merged without duplicates. The list is saved on the phone for
+  /// [CatalogCache.maxAge], so most launches make no requests at all. Only
+  /// throws if every lookup fails and there is no saved list to fall back on
+  /// (for example, first launch with no internet).
   Future<List<OnlineRecipe>> catalog() async {
     final load = _catalogLoad ??= _loadCatalog();
     try {
@@ -59,6 +68,12 @@ class MealApi {
   }
 
   Future<void> _loadCatalog() async {
+    final saved = await CatalogCache.load();
+    if (saved != null) {
+      _remember({'meals': saved});
+      return;
+    }
+
     Object? firstError;
     var failures = 0;
     final uris = <Uri>[
@@ -76,7 +91,18 @@ class MealApi {
         firstError ??= e;
       }
     }));
-    if (failures == uris.length) throw firstError!;
+
+    if (failures == uris.length) {
+      // Offline: an old saved list is better than an empty screen.
+      final stale = await CatalogCache.load(allowStale: true);
+      if (stale != null) {
+        _remember({'meals': stale});
+        return;
+      }
+      throw firstError!;
+    }
+    // Only keep a complete download, so a flaky connection retries next time.
+    if (failures == 0) await CatalogCache.save(_raw.values);
   }
 
   /// Pulls recipes that fit [f] straight from the API, so a filter can find
@@ -155,6 +181,7 @@ class MealApi {
         category: (m['strCategory'] ?? '').toString().trim().toLowerCase(),
       );
       _cache.putIfAbsent(r.name.toLowerCase(), () => online);
+      _raw.putIfAbsent(r.name.toLowerCase(), () => m);
       out.add(online);
     }
     return out;
@@ -211,7 +238,7 @@ Recipe? mealToRecipe(Map<String, dynamic> m) {
   return Recipe(
     name: name,
     ingredients: ingredients,
-    instructions: (m['strInstructions'] ?? '').toString().trim(),
+    instructions: formatInstructions((m['strInstructions'] ?? '').toString()),
     tags: tags,
     imageUrl: image.isEmpty ? null : image,
   );
