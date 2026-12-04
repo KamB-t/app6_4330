@@ -101,8 +101,17 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
       _error = null;
       _saving = true;
     });
-    await widget.onSave(recipe);
-    if (mounted) Navigator.pop(context);
+    try {
+      await widget.onSave(recipe);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not save: $e';
+        });
+      }
+    }
   }
 
   @override

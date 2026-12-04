@@ -45,8 +45,20 @@ class MealApi {
   /// A big mixed list: one lookup per first letter plus a few popular words,
   /// merged without duplicates. Loaded once, then served from memory. Only
   /// throws if every single lookup fails (for example, no internet).
+  static Future<void>? _catalogLoad; // one shared load, retried after failure
+
   Future<List<OnlineRecipe>> catalog() async {
-    if (_cache.isNotEmpty) return _cache.values.toList();
+    final load = _catalogLoad ??= _loadCatalog();
+    try {
+      await load;
+    } catch (_) {
+      _catalogLoad = null; // let the next call try again
+      rethrow;
+    }
+    return _cache.values.toList();
+  }
+
+  Future<void> _loadCatalog() async {
     Object? firstError;
     var failures = 0;
     final uris = <Uri>[
@@ -65,7 +77,6 @@ class MealApi {
       }
     }));
     if (failures == uris.length) throw firstError!;
-    return _cache.values.toList();
   }
 
   /// Pulls recipes that fit [f] straight from the API, so a filter can find

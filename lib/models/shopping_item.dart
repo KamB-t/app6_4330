@@ -12,7 +12,7 @@ class ShoppingItem {
     required this.unit,
     this.checked = false,
     this.fromRecipes = const [],
-  }) : id = '$name|$unit';
+  }) : id = '$name|$unit'.replaceAll('/', '-');
 
   factory ShoppingItem.fromMap(Map<String, dynamic> m) => ShoppingItem(
     name: m['name'] as String,

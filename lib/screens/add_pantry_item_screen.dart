@@ -48,13 +48,23 @@ class _AddPantryItemScreenState extends State<AddPantryItemScreen> {
       _error = null;
       _saving = true;
     });
-    await widget.onSave(PantryItem(
-      name: _name.text,
-      qty: qty,
-      unit: _unit,
-      expiryDate: _expiry,
-    ));
-    if (mounted) Navigator.pop(context);
+
+    try {
+      await widget.onSave(PantryItem(
+        name: _name.text,
+        qty: qty,
+        unit: _unit,
+        expiryDate: _expiry,
+      ));
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = 'Could not save: $e';
+        });
+      }
+    }
   }
 
   @override
