@@ -412,10 +412,15 @@ class _BrowseRecipesScreenState extends State<BrowseRecipesScreen> {
           ];
           var rows = _withMatches(filtered, pantry);
           if (_currentOnly) {
-            // You have at least half of the ingredients.
+            // Same idea as the saved-recipes list: no cutoff. Keep recipes
+            // that use at least one thing you have, ready-to-cook first,
+            // then the rest in order of how much of the recipe you cover.
             rows = rows
-                .where((x) => x.$2 != null && x.$2!.score >= 0.5)
+                .where((x) => x.$2 != null && (x.$2!.have + x.$2!.low) > 0)
                 .toList();
+            final ready = rows.where((x) => x.$2!.canMakeNow);
+            final rest = rows.where((x) => !x.$2!.canMakeNow);
+            rows = [...ready, ...rest];
           }
           final shown = rows.take(_visible).toList();
 
@@ -532,9 +537,9 @@ class _BrowseRecipesScreenState extends State<BrowseRecipesScreen> {
                   ? 'Loading recipes…'
                   : _searching
                       ? 'Looking for more recipes…'
-                      : _currentOnly
-                          ? '${rows.length} recipe${rows.length == 1 ? '' : 's'} you can mostly make'
-                          : '${rows.length} recipe${rows.length == 1 ? '' : 's'}',
+                  : _currentOnly
+                    ? '${rows.length} recipe${rows.length == 1 ? '' : 's'} using what you have'
+                    : '${rows.length} recipe${rows.length == 1 ? '' : 's'}',
               style: textTheme.titleSmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: scheme.onSurfaceVariant,

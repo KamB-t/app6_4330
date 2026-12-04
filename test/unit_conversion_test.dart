@@ -35,11 +35,11 @@ void main() {
     expect(generateShoppingList([r], pantry), isEmpty);
   });
 
-  test('Mass never converts to volume or count', () {
-    final r = recipe('Pancakes', [ing('milk', 500, 'ml')]);
+  test('Mass never converts to volume or count when no density is known', () {
+    final r = recipe('Pancakes', [ing('broth', 500, 'ml')]);
     final pantry = [
-      PantryItem(name: 'milk', qty: 2, unit: 'count'),
-      PantryItem(name: 'milk', qty: 1000, unit: 'g'),
+      PantryItem(name: 'broth', qty: 2, unit: 'count'),
+      PantryItem(name: 'broth', qty: 1000, unit: 'g'),
     ];
 
     final list = generateShoppingList([r], pantry);
