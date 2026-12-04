@@ -235,7 +235,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
   Widget _progress(BuildContext context, int checked, int total) {
     final textTheme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -244,8 +244,10 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
               Expanded(
                 child: Text(
                   '$checked of $total items checked',
-                  style: textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.coffeeBean,
+                  ),
                 ),
               ),
               TextButton.icon(

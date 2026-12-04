@@ -3,6 +3,7 @@ import 'package:project6/screens/pantry_screen.dart';
 import 'package:project6/screens/recipes_screen.dart';
 import 'package:project6/screens/shopping_screen.dart';
 import 'package:project6/theme/app_theme.dart';
+import 'package:project6/widgets/kitchen_background.dart';
 
 /// One page button in the header. The order here is the order of the buttons and of
 /// the pages in the [IndexedStack] below, so keep them in step.
@@ -77,14 +78,23 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(width: 12),
         ],
       ),
-      // All pages stay alive, so scroll positions and searches are kept.
-      body: IndexedStack(
-        index: _index,
-        children: const [
-          RecipesScreen(),
-          PantryScreen(),
-          ShoppingScreen(),
-        ],
+      // A slightly darker beige with a faint kitchen drawing on top. The pages
+      // below are made see-through so it shows behind their content.
+      backgroundColor: kPageBeige,
+      body: KitchenBackground(
+        // All pages stay alive, so scroll positions and searches are kept.
+        child: Theme(
+          data: Theme.of(context)
+              .copyWith(scaffoldBackgroundColor: Colors.transparent),
+          child: IndexedStack(
+            index: _index,
+            children: const [
+              RecipesScreen(),
+              PantryScreen(),
+              ShoppingScreen(),
+            ],
+          ),
+        ),
       ),
     );
   }

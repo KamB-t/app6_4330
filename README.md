@@ -59,3 +59,7 @@ Online recipes come from [TheMealDB](https://www.themealdb.com), used with its f
 ## Icon
 
 The app icon is based on the "stockpot" glyph from [Material Symbols](https://fonts.google.com/icons) by Google (Apache License 2.0), recolored with steam added.
+
+## Loading screen
+
+The launch screen and the sign-in screen show the Stockpot name set in [Gloock](https://fonts.google.com/specimen/Gloock) (SIL Open Font License), saved as an image so both screens match exactly.

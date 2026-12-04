@@ -134,13 +134,12 @@ class _PantryScreenState extends State<PantryScreen> {
   /// Top row: the swipe hint plus Select, or the select-mode controls.
   Widget _header(BuildContext context, List<PantryItem> items) {
     final textTheme = Theme.of(context).textTheme;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     // Ignore picks for items that have since disappeared.
     final ids = items.map((i) => i.id).toSet();
     final count = _selected.where(ids.contains).length;
     final allSelected = count == items.length;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
+      padding: const EdgeInsets.fromLTRB(20, 6, 12, 6),
       child: _selecting
           ? Row(
               children: [
@@ -175,7 +174,10 @@ class _PantryScreenState extends State<PantryScreen> {
                 Expanded(
                   child: Text(
                     'Swipe an item left to remove it.',
-                    style: textTheme.bodyMedium?.copyWith(color: muted),
+                    style: textTheme.bodyLarge?.copyWith(
+                      color: AppColors.coffeeBean,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 TextButton.icon(

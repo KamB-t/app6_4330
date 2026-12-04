@@ -444,7 +444,9 @@ class EmptyState extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(28),
-        child: Column(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
@@ -466,8 +468,10 @@ class EmptyState extends StatelessWidget {
             Text(
               message,
               textAlign: TextAlign.center,
-              style: textTheme.bodyLarge
-                  ?.copyWith(color: scheme.onSurfaceVariant),
+              style: textTheme.bodyLarge?.copyWith(
+                color: AppColors.coffeeBean,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 26),
@@ -480,6 +484,7 @@ class EmptyState extends StatelessWidget {
               ),
             ],
           ],
+        ),
         ),
       ),
     );
