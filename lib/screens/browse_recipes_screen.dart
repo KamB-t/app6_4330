@@ -101,7 +101,7 @@ class _BrowseRecipesScreenState extends State<BrowseRecipesScreen> {
   }
 
   /// Typing filters the list straight away. Pressing search also asks the
-  /// API, so a recipe missing from the starter list can still be found.
+  /// API, so a recipe missing from the loaded list can still be found.
   void _submitSearch(String raw) {
     final q = raw.trim();
     if (q.length >= 2) _lookup([q]);

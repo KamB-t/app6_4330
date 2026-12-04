@@ -69,7 +69,7 @@ class MealApi {
   }
 
   /// Pulls recipes that fit [f] straight from the API, so a filter can find
-  /// recipes that weren't in the starter list. The API's category and
+  /// recipes that weren't in the loaded list. The API's category and
   /// ingredient lists only hold names, so the best few are looked up in full
   /// and remembered in the catalog. Nothing is returned: callers re-read
   /// [catalog] and filter as usual.

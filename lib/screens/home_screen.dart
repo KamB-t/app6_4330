@@ -12,7 +12,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
 
-  static const _titles = ['Pantry', 'Recipes', 'Shopping'];
+  static const _titles = ['Recipes', 'Shopping', 'Pantry'];
 
   @override
   Widget build(BuildContext context) {
@@ -26,21 +26,16 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: IndexedStack(
         index: _index,
-        children: const [
-          PantryScreen(),
-          RecipesScreen(),
-          ShoppingScreen(),
+        children: [
+          const RecipesScreen(),
+          const ShoppingScreen(),
+          const PantryScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.kitchen_outlined, size: 28),
-            selectedIcon: Icon(Icons.kitchen, size: 28),
-            label: 'Pantry',
-          ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined, size: 28),
             selectedIcon: Icon(Icons.menu_book, size: 28),
@@ -50,6 +45,11 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.shopping_cart_outlined, size: 28),
             selectedIcon: Icon(Icons.shopping_cart, size: 28),
             label: 'Shopping',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.kitchen_outlined, size: 28),
+            selectedIcon: Icon(Icons.kitchen, size: 28),
+            label: 'Pantry',
           ),
         ],
       ),
