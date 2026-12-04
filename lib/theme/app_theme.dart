@@ -142,11 +142,14 @@ class AppTheme {
         ),
       ),
 
+      // Same look as the menu button in home_screen.dart: orange, square, outlined.
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.rustySpice,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.orange,
+        foregroundColor: AppColors.coffeeBean,
         elevation: 4,
-        shape: RoundedRectangleBorder(), // square corners
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: AppColors.coffeeBean, width: 1.5),
+        ),
       ),
 
       // Filter / choice chips are buttons too: square corners.

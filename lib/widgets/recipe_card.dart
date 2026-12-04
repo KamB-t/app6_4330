@@ -15,10 +15,10 @@ class RecipeCard extends StatelessWidget {
   final RecipeMatch? match;
 
   // A started recipe turns green (same greens as fresh pantry items).
-  static const _greenBg = Color(0xFFE3F2E1);
-  static const _greenBorder = Color(0xFF4C9A52);
-  static const _greenAccent = Color(0xFF2E6B34);
-  static const _greenHeader = Color(0xFFCDE8CB);
+  static const _greenBg = Color(0xFF94D194);
+  static const _greenBorder = Color(0xFF2E7D32);
+  static const _greenAccent = Color(0xFF123F18);
+  static const _greenHeader = Color(0xFF6FBF73);
 
   const RecipeCard({
     super.key,
@@ -27,7 +27,7 @@ class RecipeCard extends StatelessWidget {
     this.match,
   });
 
-  // Same icons as the Plan tab's meal rows; falls back to a generic one.
+  // Same icons as the the meal rows; falls back to a generic one.
   IconData get _icon {
     if (recipe.tags.contains('breakfast')) return Icons.free_breakfast;
     if (recipe.tags.contains('lunch')) return Icons.lunch_dining;

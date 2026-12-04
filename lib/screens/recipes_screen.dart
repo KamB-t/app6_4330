@@ -98,7 +98,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
                   return EmptyState(
                     icon: Icons.menu_book,
                     title: 'Your recipe book is empty',
-                    message: 'No recipes yet. Tap + to add one.',
+                    message: 'No recipes yet. Tap Add recipe to find or create one.',
                     actionLabel: 'Add a recipe',
                     onAction: _openAdd,
                   );
@@ -163,7 +163,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
           icon: Icons.kitchen,
           title: 'Nothing ready to cook yet',
           message: pantry.isEmpty
-              ? 'Add items in the Pantry tab and the recipes you can make will show up here.'
+              ? 'Add items on the Pantry page (open the menu) and the recipes you can make will show up here.'
               : 'Every recipe is missing at least one ingredient. Try Best match to see which are closest.',
         );
       }
@@ -224,7 +224,7 @@ class _RecipesScreenState extends State<RecipesScreen> {
     final String text;
     final IconData icon;
     if (pantryEmpty) {
-      text = 'Add what you have in the Pantry tab, and these recipes will be '
+      text = 'Add what you have on the Pantry page (open the menu), and these recipes will be '
           'ranked by what you can cook.';
       icon = Icons.lightbulb_outline;
     } else if (readyCount == 0) {

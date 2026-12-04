@@ -290,7 +290,7 @@ class _PantryScreenState extends State<PantryScreen> {
                       decoration: BoxDecoration(
                         color: style == null
                             ? scheme.primaryContainer
-                            : Colors.white.withAlpha(expired ? 140 : 200),
+                            : Colors.white.withAlpha(expired ? 140 : 255),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -351,7 +351,7 @@ class _PantryScreenState extends State<PantryScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(expired ? 140 : 220),
+                      color: Colors.white.withAlpha(expired ? 140 : 255),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -379,11 +379,11 @@ class _ExpiryStyle {
 }
 
 const _freshStyle =
-    _ExpiryStyle(Color(0xFFE3F2E1), Color(0xFF4C9A52), Color(0xFF2E6B34));
+    _ExpiryStyle(Color(0xFF94D194), Color(0xFF2E7D32), Color(0xFF123F18));
 const _soonStyle =
-    _ExpiryStyle(Color(0xFFFFF3C4), Color(0xFFE0A800), Color(0xFF7A5C00));
+    _ExpiryStyle(Color(0xFFFFD54F), Color(0xFFC79100), Color(0xFF4A3500));
 const _urgentStyle =
-    _ExpiryStyle(Color(0xFFFBD9D5), Color(0xFFC62828), Color(0xFF8A1C14));
+    _ExpiryStyle(Color(0xFFF28B82), Color(0xFFB71C1C), Color(0xFF5C0A06));
 const _expiredStyle =
     _ExpiryStyle(Color(0xFFE9E7E4), Color(0xFFC9C5C0), Color(0xFF8A8580));
 

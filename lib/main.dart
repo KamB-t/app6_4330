@@ -32,7 +32,10 @@ class _MealPlannerAppState extends State<MealPlannerApp> {
     try {
       await _auth.signInAnonymously();
     } on FirebaseAuthException catch (e) {
-      setState(() => _error = e.message ?? e.code);
+      if (mounted) setState(() => _error = e.message ?? e.code);
+    } catch (e) {
+      // Anything else (for example a network problem) also gets Retry.
+      if (mounted) setState(() => _error = 'Could not sign in: $e');
     }
   }
 
