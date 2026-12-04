@@ -1,13 +1,13 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:project6/models/recipe.dart';
-import 'package:flutter/foundation.dart';
 import 'package:project6/models/pantry_item.dart';
 import 'package:project6/models/shopping_item.dart';
 import 'package:project6/services/shopping_list_service.dart';
 
 class FirestoreService {
   FirestoreService._();
+
   static final FirestoreService instance = FirestoreService._();
 
   final _db = FirebaseFirestore.instance;
@@ -92,6 +92,15 @@ class FirestoreService {
 
   Future<void> deletePantryItem(String id) => _pantry.doc(id).delete();
 
+  /// Deletes several pantry items at once (one batch: all or none).
+  Future<void> deletePantryItems(List<String> ids) async {
+    final batch = _db.batch();
+    for (final id in ids) {
+      batch.delete(_pantry.doc(id));
+    }
+    await batch.commit();
+  }
+
   // ---------- Shopping list ----------
 
   CollectionReference<Map<String, dynamic>> get _shopping =>
@@ -99,7 +108,9 @@ class FirestoreService {
 
   Stream<List<ShoppingItem>> streamShoppingList() {
     return _shopping.snapshots().map((snap) {
-      final list = snap.docs.map((d) => ShoppingItem.fromMap(d.data())).toList();
+      final list = snap.docs
+          .map((d) => ShoppingItem.fromMap(d.data()))
+          .toList();
       list.sort((a, b) => a.name.compareTo(b.name));
       return list;
     });
@@ -110,7 +121,8 @@ class FirestoreService {
   Future<void> saveShoppingList(List<ShoppingItem> items) async {
     final existing = await _shopping.get();
     final oldChecked = {
-      for (final d in existing.docs) d.id: (d.data()['checked'] ?? false) as bool
+      for (final d in existing.docs) d.id: (d.data()['checked'] ??
+          false) as bool
     };
     final newIds = items.map((i) => i.id).toSet();
 
@@ -125,17 +137,25 @@ class FirestoreService {
     await batch.commit();
   }
 
+  /// Removes every item from the shopping list (one batch: all or none).
+  Future<void> clearShoppingList() async {
+    final snap = await _shopping.get();
+    final batch = _db.batch();
+    for (final d in snap.docs) {
+      batch.delete(d.reference);
+    }
+    await batch.commit();
+  }
+
   Future<void> setShoppingItemChecked(String id, bool checked) =>
       _shopping.doc(id).update({'checked': checked});
 
   /// Adds [items] to the pantry, removes fully bought items from the shopping
   /// list, and for partly bought items lowers the quantity to what is still
   /// needed (and unchecks them). One batch: all of it happens or none of it.
-  Future<void> markBought(
-    List<PantryItem> items,
-    List<String> removeIds,
-    Map<String, double> remaining,
-  ) async {
+  Future<void> markBought(List<PantryItem> items,
+      List<String> removeIds,
+      Map<String, double> remaining,) async {
     final batch = _db.batch();
     for (final item in items) {
       final doc = _pantry.doc();
@@ -189,97 +209,4 @@ class FirestoreService {
     return missing.length;
   }
 
-  // ---------- Seed data ----------
-
-  /// Writes the 5 starter recipes if this user has no recipes yet.
-  /// Fixed document ids make it safe to run twice (it overwrites, never duplicates).
-  Future<void> seedStarterRecipesIfEmpty() async {
-    final batch = _db.batch();
-    _starterRecipes().forEach((id, recipe) {
-      batch.set(_recipes.doc(id), recipe.toMap());
-    });
-    await batch.commit();
-    debugPrint('Seeded starter recipes');
-  }
-
-  Map<String, Recipe> _starterRecipes() {
-    final now = DateTime.now();
-    DateTime t(int i) => now.add(Duration(milliseconds: i)); // keeps list order
-    return {
-      'starter_spaghetti': Recipe(
-        name: 'Spaghetti',
-        prepTimeMinutes: 25,
-        tags: ['dinner'],
-        ingredients: [
-          Ingredient(name: 'pasta', qty: 0.5, unit: 'lbs'),
-          Ingredient(name: 'pasta sauce', qty: 300, unit: 'ml'),
-          Ingredient(name: 'ground beef', qty: 0.5, unit: 'lbs'),
-          Ingredient(name: 'onion', qty: 1, unit: 'count'),
-          Ingredient(name: 'garlic', qty: 2, unit: 'count'),
-        ],
-        instructions:
-        'Boil pasta in salted water. Brown the ground beef with chopped onion and garlic. Add pasta sauce and simmer 10 minutes. Drain pasta and combine.',
-        createdAt: t(0),
-      ),
-      'starter_tacos': Recipe(
-        name: 'Tacos',
-        prepTimeMinutes: 20,
-        tags: ['dinner', 'quick'],
-        ingredients: [
-          Ingredient(name: 'ground beef', qty: 1, unit: 'lbs'),
-          Ingredient(name: 'tortillas', qty: 8, unit: 'count'),
-          Ingredient(name: 'shredded cheese', qty: 0.25, unit: 'lbs'),
-          Ingredient(name: 'lettuce', qty: 100, unit: 'g'),
-          Ingredient(name: 'tomato', qty: 2, unit: 'count'),
-        ],
-        instructions:
-        'Brown the ground beef and season to taste. Warm the tortillas. Fill with beef, cheese, lettuce, and chopped tomato.',
-        createdAt: t(1),
-      ),
-      'starter_chicken_stir_fry': Recipe(
-        name: 'Chicken stir fry',
-        prepTimeMinutes: 30,
-        tags: ['dinner'],
-        ingredients: [
-          Ingredient(name: 'chicken breast', qty: 1, unit: 'lbs'),
-          Ingredient(name: 'rice', qty: 0.5, unit: 'lbs'),
-          Ingredient(name: 'bell pepper', qty: 2, unit: 'count'),
-          Ingredient(name: 'soy sauce', qty: 3, unit: 'tbsp'),
-          Ingredient(name: 'garlic', qty: 2, unit: 'count'),
-        ],
-        instructions:
-        'Cook the rice. Slice chicken and peppers. Stir fry chicken until cooked, add peppers and garlic, then soy sauce. Serve over rice.',
-        createdAt: t(2),
-      ),
-      'starter_pancakes': Recipe(
-        name: 'Pancakes',
-        prepTimeMinutes: 15,
-        tags: ['breakfast', 'quick'],
-        ingredients: [
-          Ingredient(name: 'flour', qty: 250, unit: 'g'),
-          Ingredient(name: 'milk', qty: 300, unit: 'ml'),
-          Ingredient(name: 'egg', qty: 2, unit: 'count'),
-          Ingredient(name: 'sugar', qty: 2, unit: 'tbsp'),
-          Ingredient(name: 'butter', qty: 30, unit: 'g'),
-        ],
-        instructions:
-        'Mix flour, sugar, milk, and eggs into a batter. Fry small ladles of batter in butter until golden on both sides.',
-        createdAt: t(3),
-      ),
-      'starter_garden_salad': Recipe(
-        name: 'Garden salad',
-        prepTimeMinutes: 10,
-        tags: ['lunch', 'quick', 'vegetarian'],
-        ingredients: [
-          Ingredient(name: 'lettuce', qty: 200, unit: 'g'),
-          Ingredient(name: 'tomato', qty: 2, unit: 'count'),
-          Ingredient(name: 'cucumber', qty: 1, unit: 'count'),
-          Ingredient(name: 'olive oil', qty: 2, unit: 'tbsp'),
-        ],
-        instructions:
-        'Chop the lettuce, tomato, and cucumber. Toss together and dress with olive oil.',
-        createdAt: t(4),
-      ),
-    };
-  }
 }

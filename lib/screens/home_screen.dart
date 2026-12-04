@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:project6/screens/pantry_screen.dart';
 import 'package:project6/screens/recipes_screen.dart';
 import 'package:project6/screens/shopping_screen.dart';
-import 'package:project6/services/firestore_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,17 +13,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
 
   static const _titles = ['Recipes', 'Shopping', 'Pantry'];
-
-  @override
-  void initState() {
-    super.initState();
-    // HomeScreen only appears after sign-in, so a user id exists here.
-    FirestoreService.instance.seedStarterRecipesIfEmpty().catchError(
-      (Object e, StackTrace st) {
-        debugPrint('Seeding failed: $e\n$st');
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
