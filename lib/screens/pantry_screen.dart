@@ -224,7 +224,7 @@ class _PantryScreenState extends State<PantryScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    mainAxisExtent: 235 *
+                    mainAxisExtent: 208 *
                         (MediaQuery.textScalerOf(context).scale(14) / 14),
                   ),
                   itemCount: items.length,
@@ -261,7 +261,7 @@ class _PantryScreenState extends State<PantryScreen> {
       background: Container(
         decoration: BoxDecoration(
           color: scheme.error,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.zero,
         ),
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 22),
@@ -278,15 +278,15 @@ class _PantryScreenState extends State<PantryScreen> {
           borderWidth: picked ? 3 : (style == null ? 1 : 1.5),
           onTap: _selecting ? () => _toggle(item.id) : null,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Container(
-                      width: 44,
-                      height: 44,
+                      width: 40,
+                      height: 40,
                       decoration: BoxDecoration(
                         color: style == null
                             ? scheme.primaryContainer
@@ -310,7 +310,7 @@ class _PantryScreenState extends State<PantryScreen> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Text(
                   capitalize(item.name),
                   maxLines: 2,
@@ -352,7 +352,7 @@ class _PantryScreenState extends State<PantryScreen> {
                         horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: Colors.white.withAlpha(expired ? 140 : 255),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.zero,
                     ),
                     child: Text(
                       '${formatQty(item.qty)} ${item.unit}',

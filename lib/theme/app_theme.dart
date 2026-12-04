@@ -19,6 +19,15 @@ import 'package:flutter/material.dart';
 ///   F6AA1C  Orange       — warm amber: highlights, nav indicator
 /// Cream (#FFF6EC) is a tint of Orange used as the page background so white
 /// cards read clearly.
+/// Orange, outlined button style shared by the main action buttons and the page buttons.
+final ButtonStyle highlightButtonStyle = ElevatedButton.styleFrom(
+  backgroundColor: AppColors.orange,
+  foregroundColor: AppColors.coffeeBean,
+  disabledBackgroundColor: const Color(0xFFE0D5C8),
+  disabledForegroundColor: const Color(0xFF8A7F74),
+  side: const BorderSide(color: AppColors.coffeeBean, width: 1.5),
+);
+
 class AppColors {
   static const coffeeBean = Color(0xFF220901);
   static const darkGarnet = Color(0xFF621708);
@@ -142,7 +151,7 @@ class AppTheme {
         ),
       ),
 
-      // Same look as the menu button in home_screen.dart: orange, square, outlined.
+      // Same look as the page buttons in home_screen.dart: orange, square, outlined.
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: AppColors.orange,
         foregroundColor: AppColors.coffeeBean,
@@ -195,19 +204,19 @@ class AppTheme {
         hintStyle: const TextStyle(color: AppColors.hintBrown),
         prefixIconColor: AppColors.rustySpice,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.zero,
           borderSide: const BorderSide(color: AppColors.outlineSoft),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.zero,
           borderSide: const BorderSide(color: AppColors.outlineSoft),
         ),
         focusedBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderRadius: BorderRadius.zero,
           borderSide: BorderSide(color: AppColors.oxblood, width: 2),
         ),
         errorBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderRadius: BorderRadius.zero,
           borderSide: BorderSide(color: AppColors.oxblood, width: 1.5),
         ),
       ),
@@ -221,7 +230,7 @@ class AppTheme {
         }),
         checkColor: WidgetStateProperty.all(Colors.white),
         side: const BorderSide(color: AppColors.rustySpice, width: 2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       ),
 
       listTileTheme: const ListTileThemeData(
@@ -237,7 +246,7 @@ class AppTheme {
       dialogTheme: const DialogThemeData(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(20)),
+          borderRadius: BorderRadius.zero,
         ),
         titleTextStyle: TextStyle(
           color: AppColors.coffeeBean,
@@ -249,7 +258,7 @@ class AppTheme {
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.zero,
         ),
         showDragHandle: true,
       ),
@@ -259,7 +268,7 @@ class AppTheme {
         contentTextStyle: TextStyle(color: Colors.white),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
+          borderRadius: BorderRadius.zero,
         ),
       ),
 
@@ -301,7 +310,7 @@ class AppCard extends StatelessWidget {
     this.color,
     this.borderColor,
     this.borderWidth = 1,
-    this.radius = 18,
+    this.radius = 0,
   });
 
   @override
@@ -337,7 +346,7 @@ class InfoChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.zero,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -393,7 +402,7 @@ class ErrorBanner extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.zero,
       ),
       child: Row(
         children: [

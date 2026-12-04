@@ -216,6 +216,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
                       child: SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
+                          style: highlightButtonStyle,
                           onPressed: () => _bought(checkedItems),
                           icon: const Icon(Icons.check_circle_outline),
                           label: Text('Bought (${checkedItems.length})'),
@@ -256,7 +257,7 @@ class _ShoppingScreenState extends State<ShoppingScreen> {
           ),
           const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.zero,
             child: LinearProgressIndicator(
               value: checked / total,
               minHeight: 10,

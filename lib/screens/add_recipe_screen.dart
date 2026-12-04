@@ -202,6 +202,7 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
+              style: highlightButtonStyle,
               onPressed: _saving ? null : _save,
               child: const Text('Save'),
             ),
